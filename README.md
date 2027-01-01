@@ -37,12 +37,12 @@ chmod +x start-mac.sh
 chmod +x 启动_AI四分区.command start-mac.sh
 ```
 
-脚本会用 SwiftPM 在本机编译并启动，**不会打包 `.app`**。
+脚本会用 SwiftPM 在本机编译并启动，**不会打包 `.app`**。编译产物默认写到本机 `~/Library/Caches/ai-quad-workspace-build`，避免源码放在云同步盘时 `.build` 出现 `disk I/O error`。如需改路径，可设置环境变量 `AI_QUAD_SCRATCH_PATH`。
 
 也可以手动启动：
 
 ```bash
-swift run AIQuadWorkspace
+swift run --scratch-path "${HOME}/Library/Caches/ai-quad-workspace-build" AIQuadWorkspace
 ```
 
 ## 辅助功能权限
@@ -84,6 +84,12 @@ swift run AIQuadWorkspace
 
 ```bash
 swift test
+```
+
+如果源码在云同步盘上，建议同样把测试编译目录放到本机缓存：
+
+```bash
+swift test --scratch-path "${HOME}/Library/Caches/ai-quad-workspace-build"
 ```
 
 覆盖范围包括：勾选发送范围、匿名 A/B/C 模板、对比页状态切换。

@@ -3,6 +3,9 @@ import PackageDescription
 
 let package = Package(
     name: "AIQuadWorkspace",
+    platforms: [
+        .macOS(.v13)
+    ],
     products: [
         .executable(name: "AIQuadWorkspace", targets: ["AIQuadWorkspace"]),
         .library(name: "AIQuadCore", targets: ["AIQuadCore"])

@@ -24,8 +24,8 @@ struct WindowAligner {
         }
 
         AXHelpers.setMinimized(window, false)
-        let origin = CGPoint(x: rect.x, y: rect.y)
-        let size = CGSize(width: rect.width, height: rect.height)
+        let origin = CGPoint(x: CGFloat(rect.x), y: CGFloat(rect.y))
+        let size = CGSize(width: CGFloat(rect.width), height: CGFloat(rect.height))
         let moved = AXHelpers.setPosition(window, origin)
         let resized = AXHelpers.setSize(window, size)
         AXHelpers.raise(window)
@@ -35,10 +35,10 @@ struct WindowAligner {
         }
 
         let closeEnough =
-            abs(frame.origin.x - origin.x) < 24 &&
-            abs(frame.origin.y - origin.y) < 24 &&
-            abs(frame.size.width - size.width) < 48 &&
-            abs(frame.size.height - size.height) < 48
+            abs(Double(frame.origin.x) - Double(origin.x)) < 24 &&
+            abs(Double(frame.origin.y) - Double(origin.y)) < 24 &&
+            abs(Double(frame.size.width) - Double(size.width)) < 48 &&
+            abs(Double(frame.size.height) - Double(size.height)) < 48
 
         if moved && resized && closeEnough {
             return .confirmed("已对齐到分区")
@@ -53,9 +53,14 @@ struct WindowAligner {
         let current = AXHelpers.frame(of: window) ?? CGRect(x: 0, y: 0, width: 800, height: 600)
         let parked = LayoutGeometry.parkedFrame(
             index: index,
-            original: Rect(x: current.origin.x, y: current.origin.y, width: current.width, height: current.height)
+            original: Rect(
+                x: Double(current.origin.x),
+                y: Double(current.origin.y),
+                width: Double(current.width),
+                height: Double(current.height)
+            )
         )
-        let moved = AXHelpers.setPosition(window, CGPoint(x: parked.x, y: parked.y))
+        let moved = AXHelpers.setPosition(window, CGPoint(x: CGFloat(parked.x), y: CGFloat(parked.y)))
         if moved {
             return .confirmed("已挪开，便于对比页查看")
         }

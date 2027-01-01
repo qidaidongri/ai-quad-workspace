@@ -48,8 +48,10 @@ enum AXHelpers {
         var position = CGPoint.zero
         var size = CGSize.zero
         guard
-            AXValueGetValue(positionValue as! AXValue, .cgPoint, &position),
-            AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+            let positionAX = positionValue as? AXValue,
+            let sizeAX = sizeValue as? AXValue,
+            AXValueGetValue(positionAX, .cgPoint, &position),
+            AXValueGetValue(sizeAX, .cgSize, &size)
         else {
             return nil
         }

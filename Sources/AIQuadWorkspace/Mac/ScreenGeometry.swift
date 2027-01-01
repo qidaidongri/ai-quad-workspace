@@ -6,22 +6,28 @@ import Foundation
 enum ScreenGeometry {
     static func currentQuadFrames() -> QuadFrames {
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let screenHeight = NSScreen.main?.frame.height ?? visible.height
+        let screenHeight = Double(NSScreen.main?.frame.height ?? visible.height)
         // AppKit 原点在左下，辅助功能摆窗按左上计算。
-        let topLeftY = screenHeight - visible.origin.y - visible.height
+        let topLeftY = screenHeight - Double(visible.origin.y) - Double(visible.height)
         let screen = Rect(
-            x: visible.origin.x,
+            x: Double(visible.origin.x),
             y: topLeftY,
-            width: visible.width,
-            height: visible.height
+            width: Double(visible.width),
+            height: Double(visible.height)
         )
         return LayoutGeometry.fourPane(screen: screen)
     }
 
     static func cocoaRect(fromTopLeft rect: Rect) -> NSRect {
-        let screenHeight = NSScreen.main?.frame.height ?? rect.height
+        let fallbackHeight = CGFloat(rect.height)
+        let screenHeight = Double(NSScreen.main?.frame.height ?? fallbackHeight)
         let y = screenHeight - rect.y - rect.height
-        return NSRect(x: rect.x, y: y, width: rect.width, height: rect.height)
+        return NSRect(
+            x: CGFloat(rect.x),
+            y: CGFloat(y),
+            width: CGFloat(rect.width),
+            height: CGFloat(rect.height)
+        )
     }
 
     static func placeControlWindow(_ rect: Rect) {
