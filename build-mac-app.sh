@@ -105,5 +105,6 @@ codesign --force --deep --sign - --identifier com.qidaidongri.KentBuddy "$APP_PA
 echo ""
 echo "打包完成：${APP_PATH}"
 echo "请双击打开 KentBuddy.app。"
-echo "首次使用请到「系统设置 → 隐私与安全性 → 辅助功能」，点 + 选择 KentBuddy.app，或打开 KentBuddy 开关。"
-echo "授权后回到应用点「重新检查权限」。若系统仍显示未授权，请完全退出并重新打开 KentBuddy。"
+echo "首次使用请到「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」。"
+echo "如果列表里没有 KentBuddy，点左下角「+」，选择 KentBuddy.app，再打开它的开关。"
+echo "授权后完全退出并重新打开 KentBuddy。"

@@ -69,7 +69,7 @@ final class AppModel: ObservableObject {
         accessibilityTrusted = AccessibilityPermission.isTrusted(prompt: promptIfNeeded)
         if accessibilityTrusted {
             if banner == AccessibilityNotice.unauthorizedMessage {
-                banner = "辅助功能已授权。"
+                banner = "已获得授权。"
             }
         } else if banner == AccessibilityNotice.unauthorizedMessage {
             banner = ""
@@ -85,7 +85,7 @@ final class AppModel: ObservableObject {
         accessibilityTrusted = AccessibilityPermission.requestPermissionPrompt()
         AccessibilityPermission.openAccessibilitySettings()
         if accessibilityTrusted {
-            banner = "辅助功能已授权。"
+            banner = "已获得授权。"
             realignCurrentWindow()
         }
         #endif
@@ -94,7 +94,7 @@ final class AppModel: ObservableObject {
     func revealAppInFinder() {
         #if os(macOS)
         AccessibilityPermission.revealAppInFinder()
-        banner = "已在访达中显示 KentBuddy.app，可把它拖进「辅助功能」列表。"
+        banner = "已在访达中显示 KentBuddy.app，可把它拖进「系统与 App 保护覆盖」列表。"
         #endif
     }
 
@@ -103,7 +103,7 @@ final class AppModel: ObservableObject {
         refreshPermission(promptIfNeeded: false)
         #if os(macOS)
         if accessibilityTrusted && !wasTrusted {
-            banner = "辅助功能已授权。"
+            banner = "已获得授权。"
             realignCurrentWindow()
         }
         #endif
