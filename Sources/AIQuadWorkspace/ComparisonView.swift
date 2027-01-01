@@ -14,8 +14,8 @@ struct ComparisonView: View {
                 Button("交叉验证") {
                     model.openCrossValidation()
                 }
-                Button("回到四分区") {
-                    model.returnToQuad()
+                Button("回到当前模型") {
+                    model.returnToSplit()
                 }
             }
 
@@ -45,7 +45,7 @@ struct ComparisonView: View {
     private func replyColumn(_ app: DesktopAppID) -> some View {
         let status = model.statuses[app] ?? AppRuntimeStatus(app: app)
         let text = model.repliesForComparison[app] ?? ""
-        let highlighted = model.session.selectedTab == app
+        let highlighted = model.session.focusedApp == app
 
         return VStack(alignment: .leading, spacing: 8) {
             Text("回答 \(app.answerLetter) · \(app.displayName)")

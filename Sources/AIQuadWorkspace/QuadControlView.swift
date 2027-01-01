@@ -8,9 +8,9 @@ struct QuadControlView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("四分区工作区")
+                Text("左侧控制台")
                     .font(.title2.weight(.semibold))
-                Text("本工具占左上分区。Gemini、ChatGPT、Grok Bot 的真实窗口会对齐到另外三块。请在各自窗口里选择机器人或历史对话。回复默认仍显示在那三个窗口里。")
+                Text("右侧大区显示当前标签对应的真实窗口。请在该窗口里选择机器人或历史对话。回复默认仍显示在真实窗口里。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -43,6 +43,14 @@ struct QuadControlView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("同一段话")
                 .font(.headline)
+            HStack(spacing: 8) {
+                Button("从 ChatGPT 取草稿") {
+                    model.takeChatGPTDraft()
+                }
+                Button("从剪贴板粘贴") {
+                    model.pasteFromClipboard()
+                }
+            }
             TextEditor(text: $model.prompt)
                 .font(.body)
                 .frame(minHeight: 120)
@@ -61,13 +69,13 @@ struct QuadControlView: View {
             .disabled(model.isBusy || !SendTargeting.canSend(prompt: model.prompt, selection: model.selection))
             .keyboardShortcut(.return, modifiers: [.command])
 
-            Button("重新对齐") {
-                model.realignWindows()
+            Button("重新对齐当前窗口") {
+                model.realignCurrentWindow()
             }
             .disabled(model.isBusy)
 
-            Button("对比") {
-                model.openComparison()
+            Button("一键对齐") {
+                model.alignCurrentDesktopTab()
             }
             .disabled(model.isBusy)
 

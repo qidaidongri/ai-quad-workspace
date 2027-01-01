@@ -7,11 +7,13 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            WorkspaceTabBar()
+
             if !model.accessibilityTrusted {
                 PermissionBanner()
             }
 
-            if !model.banner.isEmpty {
+            if shouldShowBanner {
                 Text(model.banner)
                     .font(.callout)
                     .foregroundStyle(.primary)
@@ -22,7 +24,7 @@ struct ContentView: View {
 
             Group {
                 switch model.session.mode {
-                case .quad:
+                case .split:
                     QuadControlView()
                 case .comparison:
                     ComparisonView()
@@ -32,8 +34,18 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            AppActivation.becomeForegroundApp()
             model.bootstrap()
         }
+    }
+
+    private var shouldShowBanner: Bool {
+        let text = model.banner.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return false }
+        if !model.accessibilityTrusted && text == AccessibilityNotice.unauthorizedMessage {
+            return false
+        }
+        return true
     }
 }
 #endif

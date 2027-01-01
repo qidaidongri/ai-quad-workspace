@@ -53,6 +53,9 @@ final class AppModel: ObservableObject {
     }
 
     func bootstrap() {
+        #if os(macOS)
+        AppActivation.becomeForegroundApp()
+        #endif
         refreshPermission(promptIfNeeded: true)
         #if os(macOS)
         Task { await launchAndAlignIfPossible() }
@@ -68,12 +71,12 @@ final class AppModel: ObservableObject {
             if banner == AccessibilityNotice.unauthorizedMessage {
                 banner = "辅助功能已授权。"
             }
-        } else {
-            banner = AccessibilityNotice.unauthorizedMessage
+        } else if banner == AccessibilityNotice.unauthorizedMessage {
+            banner = ""
         }
         #else
         accessibilityTrusted = false
-        banner = AccessibilityNotice.unauthorizedMessage
+        banner = ""
         #endif
     }
 
@@ -107,39 +110,50 @@ final class AppModel: ObservableObject {
 
         refreshPermission(promptIfNeeded: false)
         if accessibilityTrusted {
-            realignWindows()
-        } else {
-            banner = AccessibilityNotice.unauthorizedMessage
+            alignCurrentDesktopTab()
         }
         #endif
     }
 
     func realignWindows() {
+        alignCurrentDesktopTab()
+    }
+
+    func realignCurrentWindow() {
+        alignCurrentDesktopTab()
+    }
+
+    func alignCurrentDesktopTab() {
         #if os(macOS)
         refreshPermission(promptIfNeeded: false)
         guard accessibilityTrusted else {
-            banner = AccessibilityNotice.unauthorizedMessage
+            return
+        }
+        guard case .desktop(let app) = session.activeTab, session.mode == .split else {
             return
         }
 
         restoreParkedWindowsIfNeeded()
-        let frames = ScreenGeometry.currentQuadFrames()
+        let frames = ScreenGeometry.currentSplitFrames()
         ScreenGeometry.placeControlWindow(frames.control)
 
-        var failures: [String] = []
-        for app in DesktopAppID.allCases {
-            let result = aligner.align(app: app, to: frames.frame(for: app))
-            statuses[app]?.aligned = result.isConfirmed
-            statuses[app]?.lastAction = result.message
-            if !result.isConfirmed {
-                failures.append("\(app.displayName)：\(result.message)")
-            }
+        var parkIndex = 0
+        for other in DesktopAppID.allCases where other != app {
+            _ = aligner.park(app: other, index: parkIndex)
+            statuses[other]?.aligned = false
+            statuses[other]?.lastAction = "当前未显示，已先挪开"
+            parkIndex += 1
         }
 
-        if failures.isEmpty {
-            banner = "三个桌面窗口已重新对齐。仍可单独拖走某一个窗口。"
+        let result = aligner.align(app: app, to: frames.stage)
+        statuses[app]?.aligned = result.isConfirmed
+        statuses[app]?.lastAction = result.message
+        launcher.activate(app)
+
+        if result.isConfirmed {
+            banner = "\(app.displayName) 已对齐到右侧大区。仍可单独拖走该窗口。"
         } else {
-            banner = "部分窗口未能对齐：\(failures.joined(separator: "；"))。可点「重新对齐」，或手动拖回。"
+            banner = "\(app.displayName) 未能对齐：\(result.message)。可点「重新对齐当前窗口」。"
         }
         #endif
     }
@@ -158,7 +172,6 @@ final class AppModel: ObservableObject {
         #if os(macOS)
         refreshPermission(promptIfNeeded: false)
         guard accessibilityTrusted else {
-            banner = AccessibilityNotice.unauthorizedMessage
             return
         }
 
@@ -214,7 +227,6 @@ final class AppModel: ObservableObject {
         #if os(macOS)
         refreshPermission(promptIfNeeded: false)
         guard accessibilityTrusted else {
-            banner = AccessibilityNotice.unauthorizedMessage
             return
         }
         let snapshot = bridge.readWindowText(app: app)
@@ -275,29 +287,66 @@ final class AppModel: ObservableObject {
         refreshCrossValidationPreview()
     }
 
-    func openComparison() {
-        session = WorkspaceReducer.reduce(
-            session,
-            event: .requestComparison(hasReadableReply: hasReadableReply)
-        )
-        if let error = session.lastError {
-            banner = error
+    func takeChatGPTDraft() {
+        #if os(macOS)
+        refreshPermission(promptIfNeeded: false)
+        guard accessibilityTrusted else {
             return
         }
+        switch bridge.readComposerText(app: .chatGPT) {
+        case .extracted(let text):
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                banner = ChatGPTDraftNotice.unread
+                return
+            }
+            prompt = text
+            banner = "已从 ChatGPT 输入框取到草稿，可勾选窗口后发送。"
+        case .uncertain, .unreadable:
+            banner = ChatGPTDraftNotice.unread
+        }
+        #endif
+    }
+
+    func pasteFromClipboard() {
+        #if os(macOS)
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            banner = ChatGPTDraftNotice.emptyClipboard
+            return
+        }
+        prompt = text
+        banner = "已从剪贴板粘贴到输入区。"
+        #endif
+    }
+
+    func selectDesktopTab(_ app: DesktopAppID) {
+        session = WorkspaceReducer.reduce(session, event: .selectDesktopTab(app))
+        alignCurrentDesktopTab()
+    }
+
+    func selectComparisonTab() {
+        session = WorkspaceReducer.reduce(session, event: .selectComparisonTab)
         #if os(macOS)
         parkDesktopWindowsForComparison()
         ScreenGeometry.placeComparisonWindow()
+        AppActivation.becomeForegroundApp()
         #endif
-        banner = "对比页已打开。三个独立窗口已先挪开。看完可回到四分区。"
+        banner = "并排对比已打开。三个独立窗口已先挪开。点上方模型标签可回到右侧大区。"
+    }
+
+    func openComparison() {
+        selectComparisonTab()
+    }
+
+    func returnToSplit() {
+        session = WorkspaceReducer.reduce(session, event: .requestReturnToSplit)
+        alignCurrentDesktopTab()
+        banner = "已回到 \(session.focusedApp.displayName)，并重新对齐右侧窗口。原对话可继续。"
     }
 
     func returnToQuad() {
-        session = WorkspaceReducer.reduce(session, event: .requestReturnToQuad)
-        #if os(macOS)
-        restoreParkedWindowsIfNeeded()
-        realignWindows()
-        #endif
-        banner = "已回到四分区，并重新对齐三个桌面窗口。原对话可继续。"
+        returnToSplit()
     }
 
     func openCrossValidation() {
@@ -315,7 +364,7 @@ final class AppModel: ObservableObject {
     }
 
     func selectTab(_ app: DesktopAppID) {
-        session = WorkspaceReducer.reduce(session, event: .selectTab(app))
+        session = WorkspaceReducer.reduce(session, event: .highlightReplyColumn(app))
     }
 
     func refreshCrossValidationPreview() {
@@ -348,7 +397,6 @@ final class AppModel: ObservableObject {
         #if os(macOS)
         refreshPermission(promptIfNeeded: false)
         guard accessibilityTrusted else {
-            banner = AccessibilityNotice.unauthorizedMessage
             return
         }
 
@@ -411,7 +459,6 @@ final class AppModel: ObservableObject {
     private func parkDesktopWindowsForComparison() {
         refreshPermission(promptIfNeeded: false)
         guard accessibilityTrusted else {
-            banner = AccessibilityNotice.unauthorizedMessage
             return
         }
         var index = 0

@@ -1,31 +1,51 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppActivation.becomeForegroundApp()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        NSApplication.shared.windows.first?.makeKeyAndOrderFront(nil)
+    }
+}
+
+enum AppActivation {
+    static func becomeForegroundApp() {
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        NSApplication.shared.windows.first?.makeKeyAndOrderFront(nil)
+    }
+}
 
 @main
 struct AIQuadWorkspaceApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
 
     var body: some Scene {
         WindowGroup("AI Quad Workspace") {
             ContentView()
                 .environmentObject(model)
-                .frame(minWidth: 520, minHeight: 640)
+                .frame(minWidth: 360, minHeight: 640)
         }
-        .defaultSize(width: 720, height: 860)
+        .defaultSize(width: 420, height: 860)
         .commands {
             CommandMenu("工作区") {
-                Button("重新对齐") {
-                    model.realignWindows()
+                Button("重新对齐当前窗口") {
+                    model.realignCurrentWindow()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
 
-                Button("对比") {
-                    model.openComparison()
+                Button("并排对比") {
+                    model.selectComparisonTab()
                 }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
 
-                Button("回到四分区") {
-                    model.returnToQuad()
+                Button("回到当前模型") {
+                    model.returnToSplit()
                 }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
             }

@@ -8,6 +8,20 @@ import Foundation
 struct ConversationBridge {
     private let aligner = WindowAligner()
 
+    func readComposerText(app: DesktopAppID) -> ReplyCapture {
+        guard let window = aligner.mainWindow(for: app) else {
+            return .unreadable(reason: "没有读到 \(app.displayName) 窗口。")
+        }
+        guard let composer = AXHelpers.findComposer(in: window) else {
+            return .unreadable(reason: "没有找到 \(app.displayName) 的输入框。")
+        }
+        let text = AXHelpers.stringAttribute(composer, kAXValueAttribute as String) ?? ""
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return .unreadable(reason: "\(app.displayName) 输入框为空，未能读取。")
+        }
+        return .extracted(text)
+    }
+
     func readWindowText(app: DesktopAppID) -> ReplyCapture {
         guard let window = aligner.mainWindow(for: app) else {
             return .unreadable(reason: "没有读到 \(app.displayName) 窗口。")

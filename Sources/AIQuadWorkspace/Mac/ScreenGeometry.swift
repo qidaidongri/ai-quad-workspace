@@ -4,18 +4,21 @@ import AIQuadCore
 import Foundation
 
 enum ScreenGeometry {
-    static func currentQuadFrames() -> QuadFrames {
+    static func currentSplitFrames() -> SplitFrames {
+        LayoutGeometry.leftConsoleRightStage(screen: currentScreenRect())
+    }
+
+    static func currentScreenRect() -> Rect {
         let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let screenHeight = Double(NSScreen.main?.frame.height ?? visible.height)
         // AppKit 原点在左下，辅助功能摆窗按左上计算。
         let topLeftY = screenHeight - Double(visible.origin.y) - Double(visible.height)
-        let screen = Rect(
+        return Rect(
             x: Double(visible.origin.x),
             y: topLeftY,
             width: Double(visible.width),
             height: Double(visible.height)
         )
-        return LayoutGeometry.fourPane(screen: screen)
     }
 
     static func cocoaRect(fromTopLeft rect: Rect) -> NSRect {

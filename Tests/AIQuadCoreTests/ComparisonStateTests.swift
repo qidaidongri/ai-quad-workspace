@@ -2,58 +2,71 @@ import XCTest
 @testable import AIQuadCore
 
 final class ComparisonStateTests: XCTestCase {
-    func testStartsInQuadLayout() {
+    func testStartsInSplitLayoutOnGemini() {
         let session = WorkspaceSession()
-        XCTAssertEqual(session.mode, .quad)
-        XCTAssertEqual(session.selectedTab, .gemini)
+        XCTAssertEqual(session.mode, .split)
+        XCTAssertEqual(session.activeTab, .desktop(.gemini))
+        XCTAssertEqual(session.focusedApp, .gemini)
     }
 
-    func testOpenComparisonWhenReplyExists() {
+    func testSelectDesktopTabSwitchesRightStageTarget() {
+        var session = WorkspaceSession()
+        session = WorkspaceReducer.reduce(session, event: .selectDesktopTab(.chatGPT))
+        XCTAssertEqual(session.mode, .split)
+        XCTAssertEqual(session.activeTab, .desktop(.chatGPT))
+        XCTAssertEqual(session.focusedApp, .chatGPT)
+    }
+
+    func testSelectComparisonTabOpensComparison() {
         let session = WorkspaceSession()
-        let next = WorkspaceReducer.reduce(session, event: .requestComparison(hasReadableReply: true))
+        let next = WorkspaceReducer.reduce(session, event: .selectComparisonTab)
         XCTAssertEqual(next.mode, .comparison)
+        XCTAssertEqual(next.activeTab, .comparison)
         XCTAssertNil(next.lastError)
     }
 
-    func testOpenComparisonWithoutReplyStaysInQuad() {
-        let session = WorkspaceSession()
-        let next = WorkspaceReducer.reduce(session, event: .requestComparison(hasReadableReply: false))
-        XCTAssertEqual(next.mode, .quad)
-        XCTAssertNotNil(next.lastError)
-    }
-
-    func testReturnToQuadFromComparison() {
-        var session = WorkspaceSession(mode: .comparison)
-        session = WorkspaceReducer.reduce(session, event: .requestReturnToQuad)
-        XCTAssertEqual(session.mode, .quad)
+    func testReturnToSplitRestoresLastDesktopTab() {
+        var session = WorkspaceSession()
+        session = WorkspaceReducer.reduce(session, event: .selectDesktopTab(.grokBot))
+        session = WorkspaceReducer.reduce(session, event: .selectComparisonTab)
+        session = WorkspaceReducer.reduce(session, event: .requestReturnToSplit)
+        XCTAssertEqual(session.mode, .split)
+        XCTAssertEqual(session.activeTab, .desktop(.grokBot))
+        XCTAssertEqual(session.focusedApp, .grokBot)
     }
 
     func testCrossValidationFollowsComparison() {
-        var session = WorkspaceSession(mode: .comparison)
+        var session = WorkspaceSession()
+        session = WorkspaceReducer.reduce(session, event: .selectComparisonTab)
         session = WorkspaceReducer.reduce(session, event: .requestCrossValidation)
         XCTAssertEqual(session.mode, .crossValidation)
 
         session = WorkspaceReducer.reduce(session, event: .requestBackToComparison)
         XCTAssertEqual(session.mode, .comparison)
+        XCTAssertEqual(session.activeTab, .comparison)
     }
 
-    func testCannotJumpFromQuadDirectlyToCrossValidation() {
+    func testCannotJumpFromSplitDirectlyToCrossValidation() {
         let session = WorkspaceSession()
         let next = WorkspaceReducer.reduce(session, event: .requestCrossValidation)
-        XCTAssertEqual(next.mode, .quad)
+        XCTAssertEqual(next.mode, .split)
         XCTAssertNotNil(next.lastError)
     }
 
-    func testTabSelectionDoesNotLeaveComparison() {
-        var session = WorkspaceSession(mode: .comparison, selectedTab: .gemini)
-        session = WorkspaceReducer.reduce(session, event: .selectTab(.grokBot))
-        XCTAssertEqual(session.mode, .comparison)
-        XCTAssertEqual(session.selectedTab, .grokBot)
+    func testSelectingDesktopTabLeavesComparison() {
+        var session = WorkspaceSession()
+        session = WorkspaceReducer.reduce(session, event: .selectComparisonTab)
+        session = WorkspaceReducer.reduce(session, event: .selectDesktopTab(.gemini))
+        XCTAssertEqual(session.mode, .split)
+        XCTAssertEqual(session.activeTab, .desktop(.gemini))
     }
 
-    func testReturnToQuadFromCrossValidation() {
-        var session = WorkspaceSession(mode: .crossValidation)
-        session = WorkspaceReducer.reduce(session, event: .requestReturnToQuad)
-        XCTAssertEqual(session.mode, .quad)
+    func testHighlightReplyColumnDoesNotLeaveComparison() {
+        var session = WorkspaceSession()
+        session = WorkspaceReducer.reduce(session, event: .selectComparisonTab)
+        session = WorkspaceReducer.reduce(session, event: .highlightReplyColumn(.grokBot))
+        XCTAssertEqual(session.mode, .comparison)
+        XCTAssertEqual(session.focusedApp, .grokBot)
+        XCTAssertEqual(session.activeTab, .comparison)
     }
 }

@@ -19,7 +19,7 @@ struct PermissionBanner: View {
                 Button(AccessibilityNotice.recheckButton) {
                     model.refreshPermission(promptIfNeeded: true)
                     if model.accessibilityTrusted {
-                        model.realignWindows()
+                        model.realignCurrentWindow()
                     }
                 }
             }

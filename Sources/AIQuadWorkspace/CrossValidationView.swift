@@ -14,8 +14,8 @@ struct CrossValidationView: View {
                 Button("返回对比页") {
                     model.backToComparison()
                 }
-                Button("回到四分区") {
-                    model.returnToQuad()
+                Button("回到当前模型") {
+                    model.returnToSplit()
                 }
             }
 

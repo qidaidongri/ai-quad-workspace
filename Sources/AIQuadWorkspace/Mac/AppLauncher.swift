@@ -41,5 +41,11 @@ struct AppLauncher {
     func processIdentifier(for app: DesktopAppID) -> pid_t? {
         NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleIdentifier).first?.processIdentifier
     }
+
+    func activate(_ app: DesktopAppID) {
+        NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleIdentifier)
+            .first?
+            .activate(options: [.activateIgnoringOtherApps])
+    }
 }
 #endif
