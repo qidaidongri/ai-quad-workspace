@@ -12,15 +12,15 @@ struct PermissionBanner: View {
             Text(AccessibilityNotice.unauthorizedMessage)
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button(AccessibilityNotice.openSettingsButton) {
-                    model.openAccessibilitySettings()
+            VStack(alignment: .leading, spacing: 6) {
+                Button(AccessibilityNotice.requestButton) {
+                    model.requestAccessibilityPermission()
+                }
+                Button(AccessibilityNotice.revealButton) {
+                    model.revealAppInFinder()
                 }
                 Button(AccessibilityNotice.recheckButton) {
-                    model.refreshPermission(promptIfNeeded: true)
-                    if model.accessibilityTrusted {
-                        model.realignCurrentWindow()
-                    }
+                    model.recheckPermissionAfterSettings()
                 }
             }
         }

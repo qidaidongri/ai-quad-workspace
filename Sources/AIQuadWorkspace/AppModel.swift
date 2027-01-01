@@ -80,10 +80,37 @@ final class AppModel: ObservableObject {
         #endif
     }
 
-    func openAccessibilitySettings() {
+    func requestAccessibilityPermission() {
         #if os(macOS)
-        AccessibilityPermission.openSystemSettings()
+        accessibilityTrusted = AccessibilityPermission.requestPermissionPrompt()
+        AccessibilityPermission.openAccessibilitySettings()
+        if accessibilityTrusted {
+            banner = "辅助功能已授权。"
+            realignCurrentWindow()
+        }
         #endif
+    }
+
+    func revealAppInFinder() {
+        #if os(macOS)
+        AccessibilityPermission.revealAppInFinder()
+        banner = "已在访达中显示 KentBuddy.app，可把它拖进「辅助功能」列表。"
+        #endif
+    }
+
+    func recheckPermissionAfterSettings() {
+        let wasTrusted = accessibilityTrusted
+        refreshPermission(promptIfNeeded: false)
+        #if os(macOS)
+        if accessibilityTrusted && !wasTrusted {
+            banner = "辅助功能已授权。"
+            realignCurrentWindow()
+        }
+        #endif
+    }
+
+    func openAccessibilitySettings() {
+        requestAccessibilityPermission()
     }
 
     func setSelected(_ app: DesktopAppID, _ selected: Bool) {

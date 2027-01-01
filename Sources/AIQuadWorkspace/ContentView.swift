@@ -1,4 +1,5 @@
 #if os(macOS)
+import AppKit
 import SwiftUI
 import AIQuadCore
 
@@ -36,6 +37,9 @@ struct ContentView: View {
         .onAppear {
             AppActivation.becomeForegroundApp()
             model.bootstrap()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.recheckPermissionAfterSettings()
         }
     }
 
