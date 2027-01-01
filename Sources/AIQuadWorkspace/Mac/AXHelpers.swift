@@ -1,5 +1,6 @@
 #if os(macOS)
 import ApplicationServices
+import CoreFoundation
 import Foundation
 
 enum AXHelpers {
@@ -21,7 +22,7 @@ enum AXHelpers {
     }
 
     static func children(of element: AXUIElement) -> [AXUIElement] {
-        (copyAttribute(element, kAXChildrenAttribute as String) as? [AXUIElement]) ?? []
+        axElementArray(from: copyAttribute(element, kAXChildrenAttribute as String))
     }
 
     static func role(of element: AXUIElement) -> String {
@@ -34,13 +35,15 @@ enum AXHelpers {
 
     static func windows(of pid: pid_t) -> [AXUIElement] {
         let app = AXUIElementCreateApplication(pid)
-        return (copyAttribute(app, kAXWindowsAttribute as String) as? [AXUIElement]) ?? []
+        return axElementArray(from: copyAttribute(app, kAXWindowsAttribute as String))
     }
 
     static func frame(of element: AXUIElement) -> CGRect? {
         guard
             let positionValue = copyAttribute(element, kAXPositionAttribute as String),
-            let sizeValue = copyAttribute(element, kAXSizeAttribute as String)
+            let sizeValue = copyAttribute(element, kAXSizeAttribute as String),
+            let positionAX = typedAXValue(positionValue),
+            let sizeAX = typedAXValue(sizeValue)
         else {
             return nil
         }
@@ -48,14 +51,34 @@ enum AXHelpers {
         var position = CGPoint.zero
         var size = CGSize.zero
         guard
-            let positionAX = positionValue as? AXValue,
-            let sizeAX = sizeValue as? AXValue,
             AXValueGetValue(positionAX, .cgPoint, &position),
             AXValueGetValue(sizeAX, .cgSize, &size)
         else {
             return nil
         }
         return CGRect(origin: position, size: size)
+    }
+
+    /// CoreFoundation 类型不能靠 `as? AXValue` 做运行时判断；先比较 CFTypeID。
+    static func typedAXValue(_ value: AnyObject) -> AXValue? {
+        let cfValue = value as CFTypeRef
+        guard CFGetTypeID(cfValue) == AXValueGetTypeID() else {
+            return nil
+        }
+        return unsafeBitCast(cfValue, to: AXValue.self)
+    }
+
+    static func typedAXUIElement(_ value: AnyObject) -> AXUIElement? {
+        let cfValue = value as CFTypeRef
+        guard CFGetTypeID(cfValue) == AXUIElementGetTypeID() else {
+            return nil
+        }
+        return unsafeBitCast(cfValue, to: AXUIElement.self)
+    }
+
+    static func axElementArray(from value: AnyObject?) -> [AXUIElement] {
+        guard let array = value as? [AnyObject] else { return [] }
+        return array.compactMap(typedAXUIElement)
     }
 
     static func setPosition(_ window: AXUIElement, _ point: CGPoint) -> Bool {
