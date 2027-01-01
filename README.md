@@ -1,10 +1,10 @@
-# AI Quad Workspace
+# KentBuddy
 
 本机 macOS 工具：把已安装的 Gemini、ChatGPT（Codex 桌面版）、Grok Bot 三个真实窗口对齐到分区，把同一段话发到勾选窗口**当前打开的对话**，并支持之后的并排对比和交叉验证。
 
 不走 API 计费，复用你已经登录的桌面版会员额度。旧的网页嵌入方案已作废。本仓库不使用 Electron，也不把网页嵌进面板。
 
-macOS 不能把其他应用的窗口真正嵌进自己的窗口。本工具启动这三个桌面版，再用辅助功能（Accessibility / AXUIElement）把它们的真实窗口对齐到分区。
+macOS 不能把其他应用的窗口真正嵌进自己的窗口。KentBuddy 启动这三个桌面版，再用辅助功能（Accessibility / AXUIElement）把它们的真实窗口对齐到分区。
 
 ## 目标应用
 
@@ -13,47 +13,59 @@ macOS 不能把其他应用的窗口真正嵌进自己的窗口。本工具启�
 | Gemini.app | `com.google.GeminiMacOS` |
 | ChatGPT.app（Codex 桌面版，没有单独的 Codex.app） | `com.openai.codex` |
 | Grok Bot.app | `com.anysphere.sand` |
+| KentBuddy.app | `com.qidaidongri.KentBuddy` |
 
-## 在 Mac 上用一键脚本启动
+## 在 Mac 上打包并打开 KentBuddy.app
 
 需要：
 
 - macOS 13 或更高版本
-- Xcode 或 Xcode Command Line Tools（提供 `swift`）
+- Xcode 或 Xcode Command Line Tools（提供 `swift` 和 `codesign`）
 - 已安装上面三个桌面应用，并已登录各自账号
 
 在仓库根目录执行：
 
 ```bash
-chmod +x start-mac.sh
+chmod +x build-mac-app.sh start-mac.sh
+./build-mac-app.sh
+```
+
+脚本会：
+
+1. 用 `swift build -c release --scratch-path "${HOME}/Library/Caches/kentbuddy-build"` 在本机编译，避免源码放在云同步盘时 `.build` 出现 `disk I/O error`
+2. 组装 `KentBuddy.app`
+3. 用 `codesign --force --deep --sign - --identifier com.qidaidongri.KentBuddy` 做本地 ad-hoc 签名
+
+默认输出到仓库父目录的 `KentBuddy.app`。也可以指定输出目录：
+
+```bash
+./build-mac-app.sh "$HOME/Applications"
+```
+
+打包完成后双击 `KentBuddy.app` 打开。也可以：
+
+```bash
 ./start-mac.sh
 ```
 
-也可以在 Finder 里双击根目录的 `启动_AI四分区.command`。它会切换到脚本所在目录，并调用同目录的 `./start-mac.sh`。若编译或启动失败，终端窗口会留下中文提示，按回车后才关闭，方便看清报错。
+或在 Finder 里双击 `启动_AI四分区.command`。它们会先打包，再打开 `KentBuddy.app`。
 
-首次双击时，macOS 可能拦截未签名脚本。此时不要直接双击，请在 Finder 中对该文件 **右键 → 打开**，再确认打开。若仍提示没有权限，可在终端执行：
+如需改编译目录，可设置环境变量 `AI_QUAD_SCRATCH_PATH`。
 
-```bash
-chmod +x 启动_AI四分区.command start-mac.sh
-```
-
-脚本会用 SwiftPM 在本机编译并启动，**不会打包 `.app`**。编译产物默认写到本机 `~/Library/Caches/ai-quad-workspace-build`，避免源码放在云同步盘时 `.build` 出现 `disk I/O error`。如需改路径，可设置环境变量 `AI_QUAD_SCRATCH_PATH`。
-
-也可以手动启动：
-
-```bash
-swift run --scratch-path "${HOME}/Library/Caches/ai-quad-workspace-build" AIQuadWorkspace
-```
+首次打开若被 macOS 拦截，请在 Finder 中对该应用 **右键 → 打开**。
 
 ## 辅助功能权限
 
 窗口对齐、读取界面文字、自动填字和发送都依赖辅助功能。未授权时，界面会明确提示「需要辅助功能权限」，不会静默失败。
 
-1. 打开 **系统设置 → 隐私与安全性 → 辅助功能**
-2. 勾选本工具；如果是通过「终端」或 iTerm 运行 `./start-mac.sh`，或双击 `启动_AI四分区.command`，也请勾选该终端
-3. 回到本工具，点 **重新检查权限**
+请把 **KentBuddy** 加入权限列表，不要再只授权终端：
 
-授权后，本工具会尝试启动三个桌面版。默认布局是左侧控制台、右侧一整块大区：
+1. 打开 **系统设置 → 隐私与安全性 → 辅助功能**
+2. 点 **+**，选择 `KentBuddy.app`；如果列表里已有 KentBuddy，打开它的开关
+3. 回到 KentBuddy，点 **重新检查权限**
+4. 若系统仍显示未授权，请完全退出并重新打开 KentBuddy
+
+授权后，KentBuddy 会尝试启动三个桌面版。默认布局是左侧控制台、右侧一整块大区：
 
 - 左侧：本工具控制台，约占屏幕宽度 28%–32%，最小约 360pt
 - 右侧：当前标签对应的真实窗口
@@ -74,9 +86,11 @@ swift run --scratch-path "${HOME}/Library/Caches/ai-quad-workspace-build" AIQuad
 
 读不准或填不进去时，界面会要求重新读取，或让你手动复制/粘贴。空白或失败不会被写成已经读到或已经发出。
 
+ChatGPT 桌面版是 Chromium / WebView 界面。读取草稿时会优先在 `AXWebArea` 里找可写输入框；若输入框自身 `AXValue` 为空，会再合并子节点里的 `AXStaticText`。
+
 ## 已知限制
 
-自动填字发送、最新一轮回复提取、真实窗口对齐，都还需要在 Mac 实机上验证。当前实现提供了辅助功能读写和失败退路，但不能在未验证前当作已经可用的自动化。
+自动填字发送、最新一轮回复提取、真实窗口对齐、ChatGPT 草稿读取，都还需要在 Mac 实机上继续验证。当前实现提供了辅助功能读写和失败退路，但不能在未验证前当作已经可用的自动化。
 
 ## 开发与测试
 
@@ -89,10 +103,10 @@ swift test
 如果源码在云同步盘上，建议同样把测试编译目录放到本机缓存：
 
 ```bash
-swift test --scratch-path "${HOME}/Library/Caches/ai-quad-workspace-build"
+swift test --scratch-path "${HOME}/Library/Caches/kentbuddy-build"
 ```
 
-覆盖范围包括：勾选发送范围、匿名 A/B/C 模板、左侧控制台与右侧大区坐标、标签切换状态。
+覆盖范围包括：勾选发送范围、匿名 A/B/C 模板、左侧控制台与右侧大区坐标、标签切换状态、输入框文字合并。
 
 ## 许可证
 

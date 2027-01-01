@@ -15,7 +15,7 @@ struct ConversationBridge {
         guard let composer = AXHelpers.findComposer(in: window) else {
             return .unreadable(reason: "没有找到 \(app.displayName) 的输入框。")
         }
-        let text = AXHelpers.stringAttribute(composer, kAXValueAttribute as String) ?? ""
+        let text = AXHelpers.readComposerValue(composer)
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return .unreadable(reason: "\(app.displayName) 输入框为空，未能读取。")
         }
@@ -91,12 +91,12 @@ struct ConversationBridge {
     }
 
     private func composerContains(_ composer: AXUIElement, _ text: String) -> Bool {
-        let value = AXHelpers.stringAttribute(composer, kAXValueAttribute as String) ?? ""
+        let value = AXHelpers.readComposerValue(composer)
         return value.contains(text) || value.trimmingCharacters(in: .whitespacesAndNewlines) == text
     }
 
     private func composerLooksCleared(_ composer: AXUIElement, previous: String) -> Bool {
-        let value = (AXHelpers.stringAttribute(composer, kAXValueAttribute as String) ?? "")
+        let value = AXHelpers.readComposerValue(composer)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if value.isEmpty { return true }
         return !value.contains(previous)

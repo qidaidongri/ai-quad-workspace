@@ -1,4 +1,5 @@
 #if os(macOS)
+import AIQuadCore
 import ApplicationServices
 import CoreFoundation
 import Foundation
@@ -110,18 +111,29 @@ enum AXHelpers {
         AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
     }
 
-    static func walk(_ element: AXUIElement, depth: Int = 0, visit: (AXUIElement) -> Void) {
-        if depth > 45 { return }
+    static func walk(
+        _ element: AXUIElement,
+        depth: Int = 0,
+        maxDepth: Int = 80,
+        remaining: UnsafeMutablePointer<Int>? = nil,
+        visit: (AXUIElement) -> Void
+    ) {
+        if depth > maxDepth { return }
+        if let remaining {
+            if remaining.pointee <= 0 { return }
+            remaining.pointee -= 1
+        }
         visit(element)
         for child in children(of: element) {
-            walk(child, depth: depth + 1, visit: visit)
+            walk(child, depth: depth + 1, maxDepth: maxDepth, remaining: remaining, visit: visit)
         }
     }
 
     static func collectVisibleText(_ root: AXUIElement) -> String {
         var lines: [String] = []
         var seen = Set<String>()
-        walk(root) { element in
+        var remaining = 20000
+        walk(root, remaining: &remaining) { element in
             let pieces = [
                 stringAttribute(element, kAXValueAttribute as String),
                 stringAttribute(element, kAXTitleAttribute as String),
@@ -140,24 +152,121 @@ enum AXHelpers {
     }
 
     static func findComposer(in window: AXUIElement) -> AXUIElement? {
-        var candidates: [(AXUIElement, CGRect)] = []
-        walk(window) { element in
-            let role = role(of: element)
-            if role == (kAXTextAreaRole as String) || role == (kAXTextFieldRole as String) {
-                if let frame = frame(of: element), frame.width > 40, frame.height > 16 {
-                    candidates.append((element, frame))
-                } else {
-                    candidates.append((element, .zero))
-                }
+        let webAreas = collectRole("AXWebArea", in: window)
+        var candidates: [ComposerCandidate] = []
+        if !webAreas.isEmpty {
+            for area in webAreas {
+                candidates.append(contentsOf: composerCandidates(in: area))
             }
         }
-        return candidates.max(by: { $0.1.origin.y < $1.1.origin.y })?.0
+        if candidates.isEmpty {
+            candidates = composerCandidates(in: window)
+        }
+
+        let writableWide = candidates.filter { !$0.readOnly && $0.frame.width > 100 }
+        let writable = candidates.filter { !$0.readOnly }
+        let pool = !writableWide.isEmpty ? writableWide : (!writable.isEmpty ? writable : candidates)
+        return pool.max(by: { $0.frame.origin.y < $1.frame.origin.y })?.element
+    }
+
+    static func readComposerValue(_ composer: AXUIElement) -> String {
+        let primary = stringAttribute(composer, kAXValueAttribute as String) ?? ""
+        if !primary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return primary
+        }
+        return ComposerText.resolvedText(
+            primary: primary,
+            childStaticTexts: collectStaticTexts(in: composer)
+        )
+    }
+
+    static func isValueSettable(_ element: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        let result = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
+        return result == .success && settable.boolValue
+    }
+
+    private struct ComposerCandidate {
+        var element: AXUIElement
+        var frame: CGRect
+        var readOnly: Bool
+    }
+
+    private static func collectRole(_ roleName: String, in root: AXUIElement) -> [AXUIElement] {
+        var matches: [AXUIElement] = []
+        var remaining = 20000
+        walk(root, remaining: &remaining) { element in
+            if role(of: element) == roleName {
+                matches.append(element)
+            }
+        }
+        return matches
+    }
+
+    private static func composerCandidates(in root: AXUIElement) -> [ComposerCandidate] {
+        var candidates: [ComposerCandidate] = []
+        var remaining = 20000
+        walk(root, remaining: &remaining) { element in
+            guard isComposerCandidate(element) else { return }
+            let elementFrame = frame(of: element) ?? .zero
+            candidates.append(
+                ComposerCandidate(
+                    element: element,
+                    frame: elementFrame,
+                    readOnly: !isValueSettable(element)
+                )
+            )
+        }
+        return candidates
+    }
+
+    private static func isComposerCandidate(_ element: AXUIElement) -> Bool {
+        let roleName = role(of: element)
+        let subrole = (stringAttribute(element, kAXSubroleAttribute as String) ?? "").lowercased()
+        let roleDescription = (stringAttribute(element, kAXRoleDescriptionAttribute as String) ?? "").lowercased()
+        let settable = isValueSettable(element)
+
+        let classicTextRole =
+            roleName == (kAXTextAreaRole as String) ||
+            roleName == (kAXTextFieldRole as String)
+        let groupRole = roleName == (kAXGroupRole as String)
+        let editableHint =
+            roleDescription.contains("text entry") ||
+            roleDescription.contains("text field") ||
+            roleDescription.contains("edit") ||
+            roleDescription.contains("输入") ||
+            roleDescription.contains("文本") ||
+            subrole.contains("contenteditable") ||
+            subrole.contains("search")
+
+        if classicTextRole {
+            return true
+        }
+        if settable && (groupRole || editableHint) {
+            return true
+        }
+        return editableHint && settable
+    }
+
+    private static func collectStaticTexts(in root: AXUIElement) -> [String] {
+        var texts: [String] = []
+        var remaining = 4000
+        walk(root, remaining: &remaining) { element in
+            guard role(of: element) == (kAXStaticTextRole as String) else { return }
+            if let value = stringAttribute(element, kAXValueAttribute as String) {
+                texts.append(value)
+            } else if let title = stringAttribute(element, kAXTitleAttribute as String) {
+                texts.append(title)
+            }
+        }
+        return texts
     }
 
     static func findSendButton(in window: AXUIElement) -> AXUIElement? {
         let keywords = ["send", "发送", "submit", "提交", "arrow.up"]
         var match: AXUIElement?
-        walk(window) { element in
+        var remaining = 20000
+        walk(window, remaining: &remaining) { element in
             guard match == nil else { return }
             let role = role(of: element)
             guard role == (kAXButtonRole as String) else { return }

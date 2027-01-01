@@ -26,7 +26,7 @@ struct AIQuadWorkspaceApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup("AI Quad Workspace") {
+        WindowGroup("KentBuddy") {
             ContentView()
                 .environmentObject(model)
                 .frame(minWidth: 360, minHeight: 640)
@@ -56,7 +56,7 @@ struct AIQuadWorkspaceApp: App {
 @main
 struct AIQuadWorkspaceApp {
     static func main() {
-        print("AI Quad Workspace 仅支持 macOS。请在 Mac 上运行 ./start-mac.sh。")
+        print("KentBuddy 仅支持 macOS。请在 Mac 上运行 ./build-mac-app.sh 后打开 KentBuddy.app。")
     }
 }
 #endif
